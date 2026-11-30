@@ -105,6 +105,28 @@ export function coverage(deals: ReportDeal[], objective: number, trimestre: stri
   };
 }
 
+export type ForecastSplit = {
+  won: number; // Won Pending + Won (déjà gagné)
+  current: number; // étape Forecast, closing daté dans le trimestre (= « Forecast » de l'écran Affaires filtré sur ce trimestre)
+  late: number; // étape Forecast, closing au trimestre précédent : en retard, toujours ouvertes
+  undated: number; // étape Forecast sans date de closing (comptées au dernier jour du trimestre en cours)
+};
+
+/** Détail du forecast du trimestre (même périmètre que coverage().forecast), pour le rapprocher de l'écran Affaires. */
+export function forecastSplit(deals: ReportDeal[], trimestre: string, today = new Date()): ForecastSplit {
+  const { from } = quarterRange(trimestre);
+  const split: ForecastSplit = { won: 0, current: 0, late: 0, undated: 0 };
+  for (const d of deals) {
+    const amount = Number(d.forecast_amount);
+    if (!amount || d.stage === "perdu" || LEAD_STAGES.includes(d.stage) || !inQuarter(d, trimestre, today)) continue;
+    if (d.stage !== "forecast") split.won += amount;
+    else if (!d.expected_close_date) split.undated += amount;
+    else if (d.expected_close_date < from) split.late += amount;
+    else split.current += amount;
+  }
+  return split;
+}
+
 export const FUNNEL_LEVELS: { label: string; stages: Stage[] }[] = [
   { label: "Opportunité", stages: ["opportunite", "a_relancer", "forecast", "won_pending", "won"] },
   { label: "Forecast", stages: ["forecast", "won_pending", "won"] },

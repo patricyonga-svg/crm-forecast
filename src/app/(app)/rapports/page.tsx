@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { QuarterPicker } from "@/components/QuarterPicker";
 import { CoverageBar, Kpi, Legend, NeededSwatch, ProgressBar, StatusPill, Swatch } from "@/components/charts";
-import { coverage, elapsed, formatM, groupByCountry, monthEnd, ratio, realised, sumObjectives } from "@/lib/reports";
+import { coverage, elapsed, forecastSplit, formatM, groupByCountry, monthEnd, ratio, realised, sumObjectives } from "@/lib/reports";
 import { loadQuarter, monthLabel, pickMonth } from "./data";
 
 type Search = { trimestre?: string; mois?: string };
@@ -35,6 +35,8 @@ export default async function SummaryPage({ searchParams }: { searchParams: Prom
     pipe: total((g) => g.cov.pipe),
     pipeNeeded: total((g) => g.cov.pipeNeeded),
   };
+  // Détail du forecast, pour le rapprocher de l'écran Affaires (qui n'affiche que l'étape Forecast).
+  const split = forecastSplit(groups.flatMap((g) => g.reps.flatMap((r) => r.deals)), trimestre);
   const mName = monthLabel(month);
   const forecastGap = Math.max(t.forecastNeeded - t.forecast, 0);
   const scale = Math.max(1, ...groups.flatMap((g) => [g.cov.pipe, g.cov.pipeNeeded, g.cov.forecast, g.cov.forecastNeeded]));
@@ -118,6 +120,25 @@ export default async function SummaryPage({ searchParams }: { searchParams: Prom
               <StatusPill rate={ratio(t.forecast, t.forecastNeeded)} kind="cover" />
               {forecastGap > 0 ? `il manque ${formatM(forecastGap)} XOF` : `minimum ${formatM(t.forecastNeeded)} XOF`}
             </span>
+          }
+          detail={
+            <dl className="space-y-0.5 border-t border-zinc-100 pt-2 text-xs text-zinc-600">
+              {(
+                [
+                  ["Déjà gagné (Won Pending + Won)", split.won],
+                  ["Forecast du trimestre", split.current],
+                  ["Forecast en retard (trimestre précédent)", split.late],
+                  ["Forecast sans date de closing", split.undated],
+                ] as [string, number][]
+              )
+                .filter(([, value], i) => i < 2 || value > 0)
+                .map(([label, value]) => (
+                  <div key={label} className="flex justify-between gap-2">
+                    <dt>{label}</dt>
+                    <dd className="font-semibold tabular-nums text-zinc-800">{formatM(value)}</dd>
+                  </div>
+                ))}
+            </dl>
           }
         />
         <Kpi

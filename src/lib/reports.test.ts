@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coverage, elapsed, formatM, parseObjective, funnel, groupByCountry, inQuarter, monthEnd, previousQuarter, realised, type ReportDeal } from "./reports";
+import { coverage, elapsed, forecastSplit, formatM, parseObjective, funnel, groupByCountry, inQuarter, monthEnd, previousQuarter, realised, type ReportDeal } from "./reports";
 import { needsCollectionReminder } from "./domain";
 
 const deal = (stage: ReportDeal["stage"], date: string | null, amount: number, rep: number | null = 1): ReportDeal => ({
@@ -123,4 +123,23 @@ test("rappel d'encaissement : cartes livrées et moins de la moitié encaissée"
   assert.equal(needsCollectionReminder(d("non_livrees", 0)), false);
   assert.equal(needsCollectionReminder(d("desactivees", 0)), false);
   assert.equal(needsCollectionReminder(d("livrees", 0, "won")), false);
+});
+
+test("détail du forecast : gagné, trimestre, retard, sans date, même total que la couverture", () => {
+  const today = new Date("2026-11-30");
+  const deals = [
+    deal("won", "2026-10-05", 10),
+    deal("won_pending", "2026-11-05", 20),
+    deal("won", null, 1),
+    deal("forecast", "2026-12-05", 30),
+    deal("forecast", "2026-09-30", 40),
+    deal("forecast", null, 2),
+    deal("opportunite", "2026-12-05", 100),
+    deal("won", "2026-09-05", 1000),
+    deal("forecast", "2027-01-05", 500),
+  ];
+  const split = forecastSplit(deals, "2026-T4", today);
+  assert.deepEqual(split, { won: 31, current: 30, late: 40, undated: 2 });
+  const c = coverage(deals, 0, "2026-T4", { forecast_multiple: 1, pipe_multiple: 3 });
+  assert.equal(split.won + split.current + split.late + split.undated, c.forecast);
 });
