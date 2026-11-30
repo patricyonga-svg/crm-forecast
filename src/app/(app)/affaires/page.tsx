@@ -14,12 +14,22 @@ type Row = Deal & {
 };
 
 type Param = string | string[] | undefined;
-type Search = { q?: string; pays?: Param; etape?: Param; porteur?: Param; sdr?: Param; lob?: Param; trimestre?: Param; vente?: Param; premium?: Param; vue?: string; mode?: string };
+type Search = { q?: string; pays?: Param; etape?: Param; porteur?: Param; sdr?: Param; montant?: Param; lob?: Param; trimestre?: Param; vente?: Param; premium?: Param; vue?: string; mode?: string };
 
 /** Valeurs d'un filtre à choix multiple (?pays=SN&pays=CI), sans doublon ni valeur vide. */
 function list(p: Param): string[] {
   return [...new Set((Array.isArray(p) ? p : p ? [p] : []).filter(Boolean))];
 }
+
+/** Tranches du filtre « Montant » (montant du devis, en XOF) : borne basse incluse, borne haute exclue. */
+const AMOUNT_RANGES: { value: string; label: string; min?: number; max?: number }[] = [
+  { value: "lt1", label: "Moins de 1 M", max: 1_000_000 },
+  { value: "1-5", label: "1 à 5 M", min: 1_000_000, max: 5_000_000 },
+  { value: "5-20", label: "5 à 20 M", min: 5_000_000, max: 20_000_000 },
+  { value: "20-50", label: "20 à 50 M", min: 20_000_000, max: 50_000_000 },
+  { value: "50-100", label: "50 à 100 M", min: 50_000_000, max: 100_000_000 },
+  { value: "gt100", label: "100 M et plus", min: 100_000_000 },
+];
 
 export default async function DealsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
@@ -40,6 +50,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
     lob: list(params.lob),
     porteur: list(params.porteur),
     sdr: list(params.sdr),
+    montant: list(params.montant),
     trimestre: list(params.trimestre),
     vente: list(params.vente),
   };
@@ -58,6 +69,14 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
     const ids = f.sdr.filter((p) => p !== "aucun").map(Number).filter(Number.isFinite);
     const parts = [...(ids.length ? [`sdr_id.in.(${ids.join(",")})`] : []), ...(f.sdr.includes("aucun") ? ["sdr_id.is.null"] : [])];
     query = query.or(parts.length ? parts.join(",") : "sdr_id.eq.-1");
+  }
+  if (f.montant.length) {
+    // Taille de l'affaire : montant du devis dans l'une des tranches choisies.
+    const parts = AMOUNT_RANGES.filter((r) => f.montant.includes(r.value)).map((r) => {
+      const bounds = [...(r.min !== undefined ? [`quote_amount.gte.${r.min}`] : []), ...(r.max !== undefined ? [`quote_amount.lt.${r.max}`] : [])];
+      return bounds.length === 1 ? bounds[0] : `and(${bounds.join(",")})`;
+    });
+    if (parts.length) query = query.or(parts.join(","));
   }
   if (f.trimestre.length) {
     const parts = f.trimestre.flatMap((t) => {
@@ -141,6 +160,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
               ...refs.reps.filter((r) => r.is_sdr).map((r) => ({ value: String(r.id), label: `SDR : ${r.display_name}` })),
             ],
           },
+          { name: "montant", label: "Montant", options: AMOUNT_RANGES.map((r) => ({ value: r.value, label: `Montant : ${r.label}` })) },
           {
             name: "trimestre",
             label: "Date de closing",
