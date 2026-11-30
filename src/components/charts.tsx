@@ -105,12 +105,25 @@ export function StatusPill({
   );
 }
 
-export function Kpi({ label, value, sub, valueClass = "" }: { label: string; value: React.ReactNode; sub?: React.ReactNode; valueClass?: string }) {
+export function Kpi({
+  label,
+  value,
+  sub,
+  detail,
+  valueClass = "",
+}: {
+  label: string;
+  value: React.ReactNode;
+  sub?: React.ReactNode;
+  detail?: React.ReactNode;
+  valueClass?: string;
+}) {
   return (
     <div className="card">
       <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{label}</div>
       <div className={`mt-1 text-2xl font-bold tabular-nums ${valueClass}`}>{value}</div>
       {sub && <div className="mt-1 text-sm text-zinc-500">{sub}</div>}
+      {detail && <div className="mt-3">{detail}</div>}
     </div>
   );
 }

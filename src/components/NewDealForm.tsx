@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { SECTORS, STAGES, contactName, type Stage } from "@/lib/domain";
+import { SECTORS, STAGES, contactName, currentQuarter, quarterRange, type Stage } from "@/lib/domain";
 import { ContactFields } from "./ContactFields";
 import { DealFields } from "./DealFields";
 import { SubmitButton } from "./SubmitButton";
@@ -323,7 +323,7 @@ export function NewDealForm({
 
       <div className="card space-y-3">
         <h2 className="font-medium">Affaire</h2>
-        <DealFields refs={refs} country={country || undefined} deal={{ sales_rep_id: defaultRep ?? null, sdr_id: defaultSdr ?? null }} showStage={false} commentRequired={prospect} />
+        <DealFields refs={refs} country={country || undefined} deal={{ sales_rep_id: defaultRep ?? null, sdr_id: defaultSdr ?? null, expected_close_date: quarterRange(currentQuarter()).to }} showStage={false} commentRequired={prospect} />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
