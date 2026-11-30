@@ -4,6 +4,7 @@ import { SALE_CHANNELS, STAGES, dealTitle, lateCollection, formatDate, formatMon
 import { formatM } from "@/lib/reports";
 import { PipelineBoard } from "@/components/PipelineBoard";
 import { FilterBar } from "@/components/FilterBar";
+import { parseTypedNumber } from "@/lib/typed-number";
 import { StageBadge } from "@/components/StageBadge";
 import { CollectedPill, LateCollectionPill, PremiumBadge } from "@/components/charts";
 
@@ -14,7 +15,7 @@ type Row = Deal & {
 };
 
 type Param = string | string[] | undefined;
-type Search = { q?: string; pays?: Param; etape?: Param; porteur?: Param; sdr?: Param; montant?: Param; lob?: Param; trimestre?: Param; vente?: Param; premium?: Param; vue?: string; mode?: string };
+type Search = { q?: string; pays?: Param; etape?: Param; porteur?: Param; sdr?: Param; montant?: Param; min?: string; lob?: Param; trimestre?: Param; vente?: Param; premium?: Param; vue?: string; mode?: string };
 
 /** Valeurs d'un filtre à choix multiple (?pays=SN&pays=CI), sans doublon ni valeur vide. */
 function list(p: Param): string[] {
@@ -78,6 +79,9 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
     });
     if (parts.length) query = query.or(parts.join(","));
   }
+  // Montant minimum tapé au clavier, en millions de XOF (?min=10 → devis ≥ 10 000 000).
+  const minM = parseTypedNumber(params.min);
+  if (minM) query = query.gte("quote_amount", Math.round(minM * 1_000_000));
   if (f.trimestre.length) {
     const parts = f.trimestre.flatMap((t) => {
       if (t === "sans-date") return ["expected_close_date.is.null"];
@@ -161,6 +165,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
             ],
           },
           { name: "montant", label: "Montant", options: AMOUNT_RANGES.map((r) => ({ value: r.value, label: `Montant : ${r.label}` })) },
+          { name: "min", label: "Montant minimum", options: [], unit: "M" },
           {
             name: "trimestre",
             label: "Date de closing",
