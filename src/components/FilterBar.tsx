@@ -2,8 +2,10 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { parseTypedNumber } from "@/lib/typed-number";
 
-export type FilterDef = { name: string; label: string; options: { value: string; label: string }[]; single?: boolean };
+/** `unit` : filtre saisi au clavier (un nombre, ex. montant minimum en M) au lieu d'une liste de choix. */
+export type FilterDef = { name: string; label: string; options: { value: string; label: string }[]; single?: boolean; unit?: string };
 
 /**
  * Filtres de la liste des affaires : recherche, « Mes affaires », puis une pastille par filtre actif
@@ -16,6 +18,7 @@ export function FilterBar({ filters, search = true, mine = true }: { filters: Fi
   const [pending, startTransition] = useTransition();
   const [menu, setMenu] = useState<string | null>(null); // null = fermé, "" = liste des filtres, sinon nom du filtre
   const [q, setQ] = useState(params.get("q") ?? "");
+  const [typed, setTyped] = useState("");
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => setQ(params.get("q") ?? ""), [params]);
@@ -47,7 +50,11 @@ export function FilterBar({ filters, search = true, mine = true }: { filters: Fi
 
   const vue = params.get("vue");
   const active = filters.flatMap((f) =>
-    params.getAll(f.name).map((v) => ({ name: f.name, value: v, label: f.options.find((o) => o.value === v)?.label ?? v })),
+    params.getAll(f.name).map((v) => ({
+      name: f.name,
+      value: v,
+      label: f.unit ? `${f.label} : ${v} ${f.unit}` : (f.options.find((o) => o.value === v)?.label ?? v),
+    })),
   );
   const current = filters.find((f) => f.name === menu);
 
@@ -104,6 +111,32 @@ export function FilterBar({ filters, search = true, mine = true }: { filters: Fi
                 <button type="button" onClick={() => setMenu("")} className="block w-full px-3 py-1.5 text-left text-xs text-brand-blue hover:bg-zinc-50">
                   ‹ {current.label}
                 </button>
+                {current.unit && (
+                  <form
+                    className="flex items-center gap-2 px-3 py-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const n = parseTypedNumber(typed);
+                      const name = current.name;
+                      go((p) => (n === null || n === 0 ? p.delete(name) : p.set(name, String(n))));
+                      setMenu(null);
+                    }}
+                  >
+                    <input
+                      autoFocus
+                      inputMode="decimal"
+                      value={typed}
+                      onChange={(e) => setTyped(e.target.value)}
+                      placeholder="ex. 10"
+                      aria-label={current.label}
+                      className="input w-24"
+                    />
+                    <span className="text-zinc-500">{current.unit}</span>
+                    <button type="submit" className="btn-secondary">
+                      OK
+                    </button>
+                  </form>
+                )}
                 {current.options.map((o) => (
                   <label key={o.value} className="flex cursor-pointer items-center gap-2 whitespace-nowrap px-3 py-1.5 hover:bg-zinc-50">
                     <input type={current.single ? "radio" : "checkbox"} checked={params.getAll(current.name).includes(o.value)} onChange={() => toggle(current.name, o.value)} className="accent-brand-blue" />
@@ -115,7 +148,13 @@ export function FilterBar({ filters, search = true, mine = true }: { filters: Fi
               filters.map((f) => {
                 const n = params.getAll(f.name).length;
                 return (
-                  <button key={f.name} type="button" onClick={() => setMenu(f.name)} className="flex w-full items-center justify-between gap-4 px-3 py-1.5 text-left hover:bg-zinc-50">
+                  <button
+                    key={f.name}
+                    type="button"
+                    onClick={() => {
+                      setTyped(params.get(f.name) ?? "");
+                      setMenu(f.name);
+                    }} className="flex w-full items-center justify-between gap-4 px-3 py-1.5 text-left hover:bg-zinc-50">
                     {f.label}
                     <span className="text-xs text-zinc-400">{n ? `${n} choisi${n > 1 ? "s" : ""}` : "›"}</span>
                   </button>
