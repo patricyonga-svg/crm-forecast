@@ -205,7 +205,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
             const late = !!d.next_action_date && d.next_action_date <= today;
             return (
               <li key={d.id}>
-                <Link href={`/affaires/${d.id}`} className={`card block space-y-1.5 p-3 active:bg-zinc-50 ${unseen.has(d.id) ? "!border-[#cfe5f6] !bg-[#f5faff]" : ""}`}>
+                <Link href={`/affaires/${d.id}`} className={`card block space-y-1.5 p-3 active:bg-zinc-50 ${unseen.has(d.id) ? "!border-[#a9d2f2] !bg-[#e6f2fd]" : ""}`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
@@ -291,7 +291,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
           </thead>
           <tbody>
             {deals.map((d) => (
-              <tr key={d.id} className={`border-b border-zinc-100 ${unseen.has(d.id) ? "bg-[#f5faff] hover:bg-[#ebf5fe]" : "hover:bg-zinc-50"}`}>
+              <tr key={d.id} className={`border-b border-zinc-100 ${unseen.has(d.id) ? "bg-[#e6f2fd] hover:bg-[#d9ecfc]" : "hover:bg-zinc-50"}`}>
                 <td className="px-3 py-2">
                   <Link href={`/affaires/${d.id}`} className="font-medium hover:underline">
                     {dealTitle(d, d.clients.name)}
