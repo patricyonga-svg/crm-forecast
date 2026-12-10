@@ -29,6 +29,8 @@ export type BoardCard = {
   lateCollection: boolean;
   /** Montant déjà encaissé (somme des paiements). */
   collected: number;
+  /** Lead importé que personne n'a encore ouvert : fond bleuté. */
+  unseen?: boolean;
 };
 
 const money = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
@@ -364,8 +366,9 @@ function Column({
               e.dataTransfer.effectAllowed = "move";
             }}
             onDragEnd={onCardDragEnd}
-            className={`cursor-grab rounded-lg border bg-white p-2.5 text-sm shadow-sm hover:border-brand-blue active:cursor-grabbing ${
-              c.premium ? "border-amber-300" : "border-zinc-200"
+            title={c.unseen ? "Nouveau lead importé, pas encore ouvert" : undefined}
+            className={`cursor-grab rounded-lg border ${c.unseen ? "bg-sky-50" : "bg-white"} p-2.5 text-sm shadow-sm hover:border-brand-blue active:cursor-grabbing ${
+              c.premium ? "border-amber-300" : c.unseen ? "border-sky-300" : "border-zinc-200"
             } ${c.late ? "border-l-4 border-l-red-500" : c.premium ? "border-l-4 border-l-amber-400" : ""} ${dragging === c.id ? "opacity-40" : ""}`}
           >
             {showStage && STAGE_SHORT[c.stage] && <div className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">{STAGE_SHORT[c.stage]}</div>}

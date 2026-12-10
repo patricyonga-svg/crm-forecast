@@ -1,9 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayStart, htmlToText, isLeadSender, leadSourceLabel, parseLeadBody, parseLeadSubject, yesterday } from "./leads";
+import { dayStart, htmlToText, isLeadSender, isPlaceholderCompany, leadDealName, leadSourceLabel, parseLeadBody, parseLeadSubject, yesterday } from "./leads";
 
 test("objet : source et entreprise", () => {
-  assert.deepEqual(parseLeadSubject("Nouveau lead — Simulateur de budget — Exemple SARL"), { source: "Simulateur", sourceRaw: "Simulateur de budget", company: "Exemple SARL" });
+  assert.deepEqual(parseLeadSubject("Nouveau lead — Simulateur de budget — Exemple SARL"), { source: "Simulateur", sourceRaw: "Simulateur de budget", company: "Exemple SARL", country_code: null });
+  assert.deepEqual(parseLeadSubject("Nouveau lead — Demande de devis — Groupe Test (Côte d'Ivoire)")?.company, "Groupe Test");
+  assert.equal(parseLeadSubject("Nouveau lead — Demande de devis — Groupe Test (Côte d'Ivoire)")?.country_code, "CI");
+  assert.equal(parseLeadSubject("Nouveau lead — Demande de devis — S.A ( Sigle long) (Sénégal)")?.company, "S.A ( Sigle long)");
   assert.equal(parseLeadSubject("Nouveau lead — Checklist RH — ACME SA")?.source, "checklist RH");
   assert.equal(parseLeadSubject("Nouveau lead – Dossier santé direction – Société X")?.source, "dossier santé direction");
   assert.equal(parseLeadSubject('"Nouveau lead" - Demande de devis - Alpha - Beta')?.company, "Alpha - Beta");
@@ -76,4 +79,11 @@ test("email HTML : une ligne par champ", () => {
   assert.equal(d.last_name, "Moussa");
   assert.equal(d.email, "a@b.sn");
   assert.equal(d.annual_budget, 25_560_000);
+});
+
+test("nom d'entreprise générique", () => {
+  assert.ok(isPlaceholderCompany("—"));
+  assert.ok(isPlaceholderCompany("Entreprise"));
+  assert.ok(!isPlaceholderCompany("Groupe Test"));
+  assert.equal(leadDealName("Groupe Test"), "Groupe Test_TRX");
 });

@@ -100,7 +100,9 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
     query = query.in("sales_rep_id", mine.length ? mine : [-1]);
   }
 
-  const { data, error } = await query.returns<Row[]>();
+  const [{ data, error }, unseenRes] = await Promise.all([query.returns<Row[]>(), supabase.rpc("unseen_lead_deals")]);
+  // Leads importés que personne n'a encore ouverts : vignette bleutée.
+  const unseen = new Set<string>(((unseenRes.data as string[] | null) ?? []).map(String));
   const deals = data ?? [];
   const totals = deals.reduce(
     (t, d) => ({
@@ -203,7 +205,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
             const late = !!d.next_action_date && d.next_action_date <= today;
             return (
               <li key={d.id}>
-                <Link href={`/affaires/${d.id}`} className="card block space-y-1.5 p-3 active:bg-zinc-50">
+                <Link href={`/affaires/${d.id}`} className={`card block space-y-1.5 p-3 active:bg-zinc-50 ${unseen.has(d.id) ? "!border-sky-300 !bg-sky-50" : ""}`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
@@ -266,6 +268,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
             paymentDate: d.expected_payment_date,
             lateCollection: lateCollection(d, today),
             collected: Number(d.collected_amount),
+            unseen: unseen.has(d.id),
             late: !!d.expected_close_date && d.expected_close_date < today && !["won", "won_pending", "perdu"].includes(d.stage),
           }))}
         />
@@ -288,7 +291,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
           </thead>
           <tbody>
             {deals.map((d) => (
-              <tr key={d.id} className="border-b border-zinc-100 hover:bg-zinc-50">
+              <tr key={d.id} className={`border-b border-zinc-100 ${unseen.has(d.id) ? "bg-sky-50 hover:bg-sky-100" : "hover:bg-zinc-50"}`}>
                 <td className="px-3 py-2">
                   <Link href={`/affaires/${d.id}`} className="font-medium hover:underline">
                     {dealTitle(d, d.clients.name)}

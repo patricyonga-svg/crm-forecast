@@ -116,9 +116,13 @@ export async function importLeadsNow(_prev: State, form: FormData): Promise<Stat
     const r = await importLeads(from, to);
     revalidatePath("/affaires");
     revalidatePath("/parametres/leads");
-    const parts = [`${r.crees} lead${r.crees > 1 ? "s" : ""} créé${r.crees > 1 ? "s" : ""}`, r.dejaImportes ? `${r.dejaImportes} déjà importé${r.dejaImportes > 1 ? "s" : ""}` : null].filter(Boolean);
+    const parts = [
+      `${r.crees} lead${r.crees > 1 ? "s" : ""} créé${r.crees > 1 ? "s" : ""}`,
+      r.dejaImportes ? `${r.dejaImportes} déjà importé${r.dejaImportes > 1 ? "s" : ""}` : null,
+      r.restants ? `${r.restants} restant${r.restants > 1 ? "s" : ""} : cliquez à nouveau sur « Importer maintenant » pour les reprendre` : null,
+    ].filter(Boolean);
     if (r.erreurs.length) return { error: `${parts.join(", ")}. Erreurs : ${r.erreurs.join(" ; ")}` };
-    return { ok: `${parts.join(", ")} ✓${r.details.length ? ` (${r.details.join(", ")})` : ""}` };
+    return { ok: `${parts.join(", ")}${r.restants ? "" : " ✓"}` };
   } catch (e) {
     return { error: `Lecture de la boîte Gmail impossible : ${e instanceof Error ? e.message : String(e)}` };
   }
