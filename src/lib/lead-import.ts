@@ -4,9 +4,21 @@
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { dayStart, htmlToText, isLeadSender, LEAD_SENDER, localDay, LEADS_TZ, nextDay, parseLeadBody, parseLeadSubject } from "./leads";
+import { dayStart, htmlToText, isLeadSender, isPlaceholderCompany, leadDealName, LEAD_SENDER, localDay, LEADS_TZ, nextDay, parseLeadBody, parseLeadSubject } from "./leads";
 
-export type ImportResult = { lus: number; crees: number; dejaImportes: number; ignores: number; erreurs: string[]; details: string[] };
+export type ImportResult = {
+  lus: number;
+  crees: number;
+  dejaImportes: number;
+  ignores: number;
+  /** Emails pas encore traités faute de temps (relancer l'import pour les reprendre). */
+  restants: number;
+  erreurs: string[];
+  details: string[];
+};
+
+/** Temps de travail maximal d'un import : Vercel coupe la fonction au-delà de 60 s. */
+const TIME_BUDGET_MS = 45_000;
 
 const DEFAULT_COUNTRY = process.env.LEADS_DEFAULT_COUNTRY || "SN";
 
@@ -20,7 +32,8 @@ export function adminClient(): SupabaseClient {
 
 /** Importe les leads reçus entre le début du jour `from` et la fin du jour `to` (AAAA-MM-JJ, inclus). */
 export async function importLeads(from: string, to: string, supabase = adminClient()): Promise<ImportResult> {
-  const result: ImportResult = { lus: 0, crees: 0, dejaImportes: 0, ignores: 0, erreurs: [], details: [] };
+  const startedAt = Date.now();
+  const result: ImportResult = { lus: 0, crees: 0, dejaImportes: 0, ignores: 0, restants: 0, erreurs: [], details: [] };
   if (!imapConfigured()) {
     result.erreurs.push("Boîte Gmail non configurée (SMTP_USER / SMTP_PASSWORD manquants dans Vercel).");
     return result;
@@ -34,6 +47,7 @@ export async function importLeads(from: string, to: string, supabase = adminClie
     auth: { user: (process.env.IMAP_USER || process.env.SMTP_USER)!, pass: (process.env.IMAP_PASSWORD || process.env.SMTP_PASSWORD)!.replace(/\s/g, "") },
     logger: false,
   });
+  const pending: (Omit<Lead, "body"> & { raw: Buffer })[] = [];
   await client.connect();
   try {
     // Tous les messages de Gmail (y compris archivés), en lecture seule : rien n'est marqué comme lu ni déplacé.
@@ -48,34 +62,17 @@ export async function importLeads(from: string, to: string, supabase = adminClie
           : { since: start, before: end, subject: "Nouveau lead" },
         { uid: true },
       )) || [];
+      // On télécharge d'abord les emails (rapide), puis on crée les affaires une fois la boîte refermée.
       for await (const msg of client.fetch(uids, { uid: true, envelope: true, internalDate: true, source: true }, { uid: true })) {
         result.lus++;
         const received = msg.internalDate ? new Date(msg.internalDate) : null;
-        if (received && (received < start || received >= end)) {
-          result.ignores++;
-          continue;
-        }
         const subject = msg.envelope?.subject ?? "";
-        const sender = msg.envelope?.from?.[0];
         const lead = parseLeadSubject(subject);
-        if (!lead || !isLeadSender(sender)) {
+        if ((received && (received < start || received >= end)) || !lead || !isLeadSender(msg.envelope?.from?.[0]) || !msg.source) {
           result.ignores++;
           continue;
         }
-        const messageId = msg.envelope?.messageId || `uid-${msg.uid}-${received?.toISOString()}`;
-        try {
-          const parsed = await simpleParser(msg.source!);
-          // Le HTML est découpé par nous (une ligne par champ) ; le texte brut sert de repli.
-          const body = (parsed.html ? htmlToText(parsed.html) : parsed.text || "").trim();
-          const status = await createLead(supabase, { messageId, subject, receivedAt: received ?? new Date(), source: lead.source, company: lead.company, body });
-          if (status === "deja") result.dejaImportes++;
-          else {
-            result.crees++;
-            result.details.push(`${lead.company} (${lead.source})`);
-          }
-        } catch (e) {
-          result.erreurs.push(`${subject} : ${e instanceof Error ? e.message : String(e)}`);
-        }
+        pending.push({ messageId: msg.envelope?.messageId || `uid-${msg.uid}-${received?.toISOString()}`, subject, receivedAt: received ?? new Date(), source: lead.source, company: lead.company, country_code: lead.country_code, raw: msg.source });
       }
     } finally {
       lock.release();
@@ -83,24 +80,55 @@ export async function importLeads(from: string, to: string, supabase = adminClie
   } finally {
     await client.logout().catch(() => {});
   }
+
+  pending.sort((x, y) => x.receivedAt.getTime() - y.receivedAt.getTime());
+  for (const [i, p] of pending.entries()) {
+    if (Date.now() - startedAt > TIME_BUDGET_MS) {
+      result.restants = pending.length - i;
+      break;
+    }
+    try {
+      const parsed = await simpleParser(p.raw);
+      // Le HTML est découpé par nous (une ligne par champ) ; le texte brut sert de repli.
+      const body = (parsed.html ? htmlToText(parsed.html) : parsed.text || "").trim();
+      const status = await createLead(supabase, { ...p, body });
+      if (status === "deja") result.dejaImportes++;
+      else {
+        result.crees++;
+        result.details.push(status.name);
+      }
+    } catch (e) {
+      result.erreurs.push(`${p.subject} : ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   return result;
 }
 
-type Lead = { messageId: string; subject: string; receivedAt: Date; source: string; company: string; body: string };
+type Lead = { messageId: string; subject: string; receivedAt: Date; source: string; company: string; country_code: string | null; body: string };
 
-async function createLead(supabase: SupabaseClient, lead: Lead): Promise<"cree" | "deja"> {
+async function createLead(supabase: SupabaseClient, lead: Lead): Promise<{ name: string } | "deja"> {
   // On réserve d'abord l'email dans le journal : un 2e import du même email (relance, double clic) s'arrête là.
   const { data: claim, error: claimError } = await supabase
     .from("lead_imports")
     .insert({ message_id: lead.messageId, received_at: lead.receivedAt.toISOString(), subject: lead.subject.slice(0, 300), lead_source: lead.source })
     .select("id")
     .single();
-  if (claimError?.code === "23505") return "deja";
+  if (claimError?.code === "23505") {
+    // Réservation restée sans affaire (import coupé en cours de route) depuis plus de 5 minutes : on la reprend.
+    const { data: stale } = await supabase
+      .from("lead_imports")
+      .delete()
+      .eq("message_id", lead.messageId)
+      .is("deal_id", null)
+      .lt("imported_at", new Date(Date.now() - 5 * 60_000).toISOString())
+      .select("id");
+    return stale?.length ? createLead(supabase, lead) : "deja";
+  }
   if (claimError) throw new Error(`journal : ${claimError.message}`);
   try {
-    const dealId = await insertLead(supabase, lead);
-    await supabase.from("lead_imports").update({ deal_id: dealId }).eq("id", claim.id);
-    return "cree";
+    const deal = await insertLead(supabase, lead);
+    await supabase.from("lead_imports").update({ deal_id: deal.id }).eq("id", claim.id);
+    return { name: deal.name };
   } catch (e) {
     // Échec : l'email sera retenté au prochain import.
     await supabase.from("lead_imports").delete().eq("id", claim.id);
@@ -108,13 +136,17 @@ async function createLead(supabase: SupabaseClient, lead: Lead): Promise<"cree" 
   }
 }
 
-async function insertLead(supabase: SupabaseClient, lead: Lead): Promise<string> {
+async function insertLead(supabase: SupabaseClient, lead: Lead): Promise<{ id: string; name: string }> {
   const info = parseLeadBody(lead.body);
-  const country = info.country_code ?? DEFAULT_COUNTRY;
-  const companyName = lead.company || info.company || "Entreprise à compléter";
+  const country = info.country_code ?? lead.country_code ?? DEFAULT_COUNTRY;
+  // Nom de l'entreprise : champ « Entreprise » de l'email, sinon celui de l'objet. Sans nom (« — »), l'entreprise
+  // prend le nom du contact et n'est jamais rapprochée d'une autre : deux prospects différents ne sont pas mélangés.
+  const named = [info.company, lead.company].find((n) => !isPlaceholderCompany(n));
+  const contactLabel = [info.first_name, info.last_name].filter(Boolean).join(" ") || info.email;
+  const companyName = named ?? contactLabel ?? "Entreprise à compléter";
 
   // Entreprise : reprise si elle existe déjà dans le pays (même nom, sans tenir compte des majuscules), sinon créée.
-  const { data: existing } = await supabase.from("clients").select("id, sector, headcount, primary_contact_id").eq("country_code", country).ilike("name", companyName.replace(/[%_\\]/g, "\\$&")).limit(1);
+  const { data: existing } = !named ? { data: null } : await supabase.from("clients").select("id, sector, headcount, primary_contact_id").eq("country_code", country).ilike("name", companyName.replace(/[%_\\]/g, "\\$&")).limit(1);
   let client = existing?.[0] as { id: string; sector: string | null; headcount: number | null; primary_contact_id: string | null } | undefined;
   if (!client) {
     const { data, error } = await supabase
@@ -138,7 +170,7 @@ async function insertLead(supabase: SupabaseClient, lead: Lead): Promise<string>
       client_id: client!.id,
       country_code: country,
       stage: "a_contacter",
-      name: `Lead ${lead.source}`,
+      name: leadDealName(companyName),
       lead_source: lead.source,
       quote_amount: info.annual_budget ?? 0,
       beneficiaries: info.beneficiaries,
@@ -178,5 +210,5 @@ async function insertLead(supabase: SupabaseClient, lead: Lead): Promise<string>
     if (!client!.primary_contact_id) await supabase.from("clients").update({ primary_contact_id: contactId }).eq("id", client!.id);
   }
 
-  return deal.id as string;
+  return { id: deal.id as string, name: leadDealName(companyName) };
 }

@@ -26,12 +26,15 @@ export function leadSourceLabel(raw: string): string {
   return raw.trim();
 }
 
+/** Nom de l'affaire créée pour un lead : « <Entreprise>_TRX ». */
+export const leadDealName = (company: string) => `${company.trim()}_TRX`;
+
 export function isLeadSender(from: { name?: string; address?: string } | undefined): boolean {
   return !!from?.name && plain(from.name).includes(plain(LEAD_SENDER));
 }
 
 /** Découpe l'objet ; null si ce n'est pas un email de lead. */
-export function parseLeadSubject(subject: string): { source: string; sourceRaw: string; company: string } | null {
+export function parseLeadSubject(subject: string): { source: string; sourceRaw: string; company: string; country_code: string | null } | null {
   const s = subject.replace(/^\s*((re|tr|fwd?)\s*:\s*)+/i, "").replace(/["«»“”]/g, "").trim();
   if (!/^nouveau lead\b/i.test(s)) return null;
   // Séparateurs : tiret cadratin ou demi-cadratin, ou trait d'union entouré d'espaces. Le nom de l'entreprise
@@ -41,8 +44,14 @@ export function parseLeadSubject(subject: string): { source: string; sourceRaw: 
   const sourceRaw = parts[1].trim();
   const company = parts.slice(2).join(" - ").trim();
   if (!sourceRaw || !company) return null;
-  return { source: leadSourceLabel(sourceRaw), sourceRaw, company };
+  // ProCare ajoute le pays après le nom : « Groupe Totiax (Côte d'Ivoire) ».
+  const m = company.match(/^(.*?)\s*\(([^()]+)\)$/);
+  const country = m ? countryCode(m[2]) : null;
+  return { source: leadSourceLabel(sourceRaw), sourceRaw, company: country ? m![1].trim() : company, country_code: country };
 }
+
+/** Nom d'entreprise vide ou générique (« — », « Entreprise ») : le prospect n'a pas donné de nom. */
+export const isPlaceholderCompany = (name: string | null | undefined) => !name || /^[-—–.\s]*$/.test(name) || /^(entreprise|societe|n\/?a|aucune?)$/.test(plain(name));
 
 export type LeadDetails = {
   first_name: string | null;

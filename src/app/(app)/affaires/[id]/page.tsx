@@ -55,6 +55,8 @@ export default async function DealPage({ params, searchParams }: { params: Promi
   const { id } = await params;
   const { action } = await searchParams;
   const { supabase, profile } = await getSession();
+  // Lead ProCare importé : l'ouverture de la fiche retire la vignette bleutée (sans effet si la fonction n'existe pas encore).
+  await supabase.rpc("mark_lead_seen", { p_deal: id }).then(() => {}, () => {});
   const [{ data: deal }, refs, activities, payments, audit, profiles, links, appts] = await Promise.all([
     supabase.from("deal_amounts").select("*, clients(*)").eq("id", id).maybeSingle<Deal & { clients: Client }>(),
     getReferences(supabase),
