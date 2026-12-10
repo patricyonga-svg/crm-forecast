@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LEAD_SOURCES } from "@/lib/leads";
 import { getReferences, getSession } from "@/lib/session";
 import { SALE_CHANNELS, STAGES, dealTitle, lateCollection, formatDate, formatMoney, isStage, quarterRange, type Deal } from "@/lib/domain";
 import { formatM } from "@/lib/reports";
@@ -15,7 +16,7 @@ type Row = Deal & {
 };
 
 type Param = string | string[] | undefined;
-type Search = { q?: string; pays?: Param; etape?: Param; porteur?: Param; sdr?: Param; montant?: Param; min?: string; lob?: Param; trimestre?: Param; vente?: Param; premium?: Param; vue?: string; mode?: string };
+type Search = { q?: string; pays?: Param; etape?: Param; porteur?: Param; sdr?: Param; montant?: Param; min?: string; lob?: Param; trimestre?: Param; vente?: Param; source?: Param; premium?: Param; vue?: string; mode?: string };
 
 /** Valeurs d'un filtre à choix multiple (?pays=SN&pays=CI), sans doublon ni valeur vide. */
 function list(p: Param): string[] {
@@ -54,11 +55,13 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
     montant: list(params.montant),
     trimestre: list(params.trimestre),
     vente: list(params.vente),
+    source: list(params.source),
   };
   if (f.pays.length) query = query.in("country_code", f.pays);
   if (f.etape.length) query = query.in("stage", f.etape);
   if (f.lob.length) query = query.in("business_line_id", f.lob.map(Number));
   if (f.vente.length) query = query.in("sale_channel", f.vente);
+  if (f.source.length) query = query.in("lead_source", f.source);
   if (list(params.premium).includes("oui")) query = query.eq("clients.is_premium", true);
   if (f.porteur.length) {
     const ids = f.porteur.filter((p) => p !== "aucun").map(Number).filter(Number.isFinite);
@@ -151,6 +154,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
           { name: "lob", label: "LoB", options: refs.lines.map((l) => ({ value: String(l.id), label: l.name })) },
           { name: "premium", label: "Premium", options: [{ value: "oui", label: "★ Clients Premium" }] },
           { name: "vente", label: "Type de vente", options: SALE_CHANNELS.map((c) => ({ value: c.value, label: c.label })) },
+          { name: "source", label: "Source du lead", options: LEAD_SOURCES.map((s) => ({ value: s, label: s })) },
           {
             name: "porteur",
             label: "Porteur",

@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseObjective } from "@/lib/reports";
 import { parseCount } from "@/lib/sdr";
+import { getSession } from "@/lib/session";
+import { importLeads } from "@/lib/lead-import";
 
 /** Réponse affichée sous le bouton du formulaire (voir ActionForm). */
 type State = { error?: string; ok?: string };
@@ -97,4 +99,27 @@ export async function saveSdrObjectives(_prev: State, form: FormData): Promise<S
   revalidatePath("/parametres/objectifs-sdr");
   revalidatePath("/rapports", "layout");
   return { ok: "Objectifs SDR enregistrés ✓" };
+}
+
+/** Import manuel des leads ProCare (administrateurs) : même traitement que l'import de la nuit, sur la période choisie. */
+export async function importLeadsNow(_prev: State, form: FormData): Promise<State> {
+  const { profile } = await getSession();
+  if (profile?.role !== "admin") return { error: "Réservé aux administrateurs" };
+  const day = (k: string) => {
+    const v = String(form.get(k) ?? "");
+    return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+  };
+  const from = day("du");
+  const to = day("au") ?? from;
+  if (!from || !to || to < from) return { error: "Période invalide" };
+  try {
+    const r = await importLeads(from, to);
+    revalidatePath("/affaires");
+    revalidatePath("/parametres/leads");
+    const parts = [`${r.crees} lead${r.crees > 1 ? "s" : ""} créé${r.crees > 1 ? "s" : ""}`, r.dejaImportes ? `${r.dejaImportes} déjà importé${r.dejaImportes > 1 ? "s" : ""}` : null].filter(Boolean);
+    if (r.erreurs.length) return { error: `${parts.join(", ")}. Erreurs : ${r.erreurs.join(" ; ")}` };
+    return { ok: `${parts.join(", ")} ✓${r.details.length ? ` (${r.details.join(", ")})` : ""}` };
+  } catch (e) {
+    return { error: `Lecture de la boîte Gmail impossible : ${e instanceof Error ? e.message : String(e)}` };
+  }
 }
