@@ -186,6 +186,7 @@ export type Deal = {
   expected_payment_date: string | null;
   qualified_at: string | null;
   sale_channel: SaleChannel | null;
+  lead_source: string | null;
   invoice_file_path: string | null;
   invoice_file_name: string | null;
   created_at: string;

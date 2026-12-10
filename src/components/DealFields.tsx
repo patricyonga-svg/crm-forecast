@@ -1,4 +1,5 @@
 import { canChangeStage, CARDS_STATUS, LOCKED_STAGES, SALE_CHANNELS, STAGES, type Deal } from "@/lib/domain";
+import { LEAD_SOURCES } from "@/lib/leads";
 import { QuoteUpload } from "./QuoteUpload";
 
 type Refs = {
@@ -91,6 +92,15 @@ export function DealFields({
             </option>
           ))}
         </select>
+      </label>
+      <label className="space-y-1 text-sm">
+        <span className="text-zinc-600">Source du lead</span>
+        <input name="lead_source" list="lead-sources" defaultValue={deal?.lead_source ?? ""} placeholder="Ex. Simulateur, landing page…" className="input" />
+        <datalist id="lead-sources">
+          {LEAD_SOURCES.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
       </label>
       <label className="space-y-1 text-sm">
         <span className="text-zinc-600">SDR</span>

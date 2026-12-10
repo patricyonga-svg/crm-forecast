@@ -24,7 +24,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ]
       : []),
     { href: "/parametres/pipeline", label: "Paramètres pipeline" },
-    ...(profile?.role === "admin" ? [{ href: "/utilisateurs", label: "Utilisateurs" }] : []),
+    ...(profile?.role === "admin"
+      ? [
+          { href: "/parametres/leads", label: "Leads ProCare" },
+          { href: "/utilisateurs", label: "Utilisateurs" },
+        ]
+      : []),
   ];
   return (
     <div className="flex min-h-screen flex-col">

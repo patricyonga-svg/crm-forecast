@@ -115,6 +115,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
           {client.sector && ` · ${client.sector}`} · {country?.name}
           {deal.sdr_id && ` · SDR : ${repName.get(deal.sdr_id) ?? "?"}`}
           {deal.sale_channel && ` · Vente ${SALE_CHANNELS.find((c) => c.value === deal.sale_channel)?.label.toLowerCase()}`}
+          {deal.lead_source && ` · Source : ${deal.lead_source}`}
           {` · Créée le ${formatDate(deal.created_at.slice(0, 10))}`}
         </p>
       </div>
@@ -583,6 +584,7 @@ const FIELD_LABEL: Record<string, string> = {
   quote_file_name: "Devis",
   invoice_file_name: "Facture",
   sale_channel: "Type de vente",
+  lead_source: "Source du lead",
 };
 
 function describeChange(a: AuditRow, repName: Map<number, string>): string {

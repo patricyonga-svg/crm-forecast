@@ -74,6 +74,7 @@ function dealFields(form: FormData) {
     sdr_id: int(form, "sdr_id"),
     expected_payment_date: text(form, "expected_payment_date"),
     sale_channel: isSaleChannel(text(form, "sale_channel")) ? text(form, "sale_channel") : null,
+    lead_source: text(form, "lead_source"),
     // Devis et facture : seulement quand un nouveau fichier vient d'être envoyé (sinon on garde celui déjà joint).
     ...quoteFields(form),
     ...invoiceFields(form),
