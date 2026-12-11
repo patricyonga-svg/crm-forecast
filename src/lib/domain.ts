@@ -212,6 +212,7 @@ export const ROLES = [
   { value: "commercial", label: "Commercial - AE", help: "voit les affaires de son pays et modifie les siennes" },
   { value: "sdr", label: "Commercial - SDR", help: "mêmes droits qu'un commercial AE, avec en plus des objectifs de prospection (nouveaux leads, leads qualifiés)" },
   { value: "manager", label: "Manager", help: "modifie toutes les affaires de son pays et ses objectifs" },
+  { value: "sdr_manager", label: "Manager SDR", help: "droits d'un manager (affectation des leads, objectifs, toutes les affaires du pays) tout en restant SDR (objectifs et réalisations de prospection)" },
   { value: "direction", label: "Direction", help: "voit tous les pays, sans modifier" },
   { value: "admin", label: "Administrateur", help: "peut tout faire, y compris gérer les utilisateurs" },
 ] as const;
@@ -255,8 +256,14 @@ export function currentQuarter(today = new Date()): string {
 /** Nom affiché d'une affaire : son nom, sinon celui du client (affaires importées du Sheet). */
 export const dealTitle = (d: { name?: string | null }, clientName?: string | null) => d.name?.trim() || clientName || "Affaire sans nom";
 
-/** Rôles qui peuvent marquer un client Premium (contrôlé aussi en base, migration 0009). */
-export const canTagPremium = (role: string | null | undefined) => role === "admin" || role === "manager";
+/** Rôles ayant les droits d'un manager sur leur pays (le Manager SDR aussi, migration 0014). */
+export const isManagerRole = (role: string | null | undefined) => role === "manager" || role === "sdr_manager";
+
+/** Rôles comptés comme SDR (objectifs, réalisations, champ SDR des affaires). */
+export const isSdrRole = (role: string | null | undefined) => role === "sdr" || role === "sdr_manager";
+
+/** Rôles qui peuvent marquer un client Premium (contrôlé aussi en base, migrations 0009 et 0014). */
+export const canTagPremium = (role: string | null | undefined) => role === "admin" || isManagerRole(role);
 
 /** Étapes verrouillées : une affaire facturée ne peut revenir en arrière que par un administrateur. */
 export const LOCKED_STAGES: Stage[] = ["won_pending", "won"];

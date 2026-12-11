@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { getSession } from "@/lib/session";
+import { isManagerRole } from "@/lib/domain";
 import { Suspense } from "react";
 import { MainNav } from "@/components/MainNav";
 import { MobileNav } from "@/components/MobileNav";
@@ -17,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     .lte("next_action_date", today)
     .not("stage", "in", "(won,perdu)");
   const settings = [
-    ...(profile?.role === "admin" || profile?.role === "manager"
+    ...(profile?.role === "admin" || isManagerRole(profile?.role)
       ? [
           { href: "/parametres/objectifs", label: "Objectifs AE" },
           { href: "/parametres/objectifs-sdr", label: "Objectifs SDR" },

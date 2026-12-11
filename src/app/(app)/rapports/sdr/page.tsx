@@ -2,7 +2,7 @@ import Link from "next/link";
 import { QuarterPicker } from "@/components/QuarterPicker";
 import { CountryBadge, Legend, ProgressBar, Rate, StatusPill, Swatch } from "@/components/charts";
 import { elapsed, monthEnd, ratio } from "@/lib/reports";
-import { currentQuarter, quarterRange } from "@/lib/domain";
+import { currentQuarter, isManagerRole, quarterRange } from "@/lib/domain";
 import { day, leadCounts, sdrObjective } from "@/lib/sdr";
 import { monthLabel, pickMonth } from "../data";
 import { byCountry, loadSdrLeads, sdrReps } from "./data";
@@ -45,7 +45,7 @@ export default async function SdrAchievementsPage({ searchParams }: { searchPara
     };
   });
   const all = (k: keyof (typeof groups)[number]["t"]) => groups.reduce((s, g) => s + g.t[k], 0);
-  const canEdit = profile?.role === "admin" || profile?.role === "manager";
+  const canEdit = profile?.role === "admin" || isManagerRole(profile?.role);
 
   return (
     <div className="space-y-6">

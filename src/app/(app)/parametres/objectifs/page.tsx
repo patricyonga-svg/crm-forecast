@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getReferences, getSession } from "@/lib/session";
-import { currentQuarter, quarterRange } from "@/lib/domain";
+import { currentQuarter, isManagerRole, quarterRange } from "@/lib/domain";
 import { ObjectivesGrid } from "@/components/ObjectivesGrid";
 import { QuarterPicker } from "@/components/QuarterPicker";
 import { ActionForm } from "@/components/ActionForm";
@@ -11,7 +11,7 @@ const MONTH = new Intl.DateTimeFormat("fr-FR", { month: "long" });
 export default async function ObjectivesPage({ searchParams }: { searchParams: Promise<{ trimestre?: string }> }) {
   const { trimestre = currentQuarter() } = await searchParams;
   const { supabase, profile } = await getSession();
-  if (profile?.role !== "admin" && profile?.role !== "manager") redirect("/rapports");
+  if (profile?.role !== "admin" && !isManagerRole(profile?.role)) redirect("/rapports");
   const isAdmin = profile.role === "admin";
   const refs = await getReferences(supabase);
   const { from, to, months } = quarterRange(trimestre);

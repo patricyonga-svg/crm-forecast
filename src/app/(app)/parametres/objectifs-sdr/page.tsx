@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getReferences, getSession } from "@/lib/session";
-import { currentQuarter, quarterRange } from "@/lib/domain";
+import { currentQuarter, isManagerRole, quarterRange } from "@/lib/domain";
 import { SdrObjectivesGrid } from "@/components/SdrObjectivesGrid";
 import { QuarterPicker } from "@/components/QuarterPicker";
 import type { SdrObjective } from "@/lib/sdr";
@@ -13,7 +13,7 @@ const MONTH = new Intl.DateTimeFormat("fr-FR", { month: "long" });
 export default async function SdrObjectivesPage({ searchParams }: { searchParams: Promise<{ trimestre?: string }> }) {
   const { trimestre = currentQuarter() } = await searchParams;
   const { supabase, profile } = await getSession();
-  if (profile?.role !== "admin" && profile?.role !== "manager") redirect("/rapports/sdr");
+  if (profile?.role !== "admin" && !isManagerRole(profile?.role)) redirect("/rapports/sdr");
   const isAdmin = profile.role === "admin";
   const refs = await getReferences(supabase);
   const { from, to, months } = quarterRange(trimestre);

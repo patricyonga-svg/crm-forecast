@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { Profile } from "@/lib/domain";
+import { isSdrRole, type Profile } from "@/lib/domain";
 
 /** Client Supabase et profil de l'utilisateur connecté. */
 export async function getSession() {
@@ -21,8 +21,8 @@ export async function getReferences(supabase: Awaited<ReturnType<typeof createCl
     supabase.from("sales_reps").select("id, display_name, country_code, profile_id, active").order("display_name"),
     supabase.from("profiles").select("id, role"),
   ]);
-  // Un commercial est SDR quand le compte rattaché à son nom a le rôle « Commercial - SDR ».
-  const sdrProfiles = new Set((profiles.data ?? []).filter((p) => p.role === "sdr").map((p) => p.id as string));
+  // Un commercial est SDR quand le compte rattaché à son nom a le rôle « Commercial - SDR » ou « Manager SDR ».
+  const sdrProfiles = new Set((profiles.data ?? []).filter((p) => isSdrRole(p.role)).map((p) => p.id as string));
   return {
     countries: countries.data ?? [],
     lines: lines.data ?? [],
