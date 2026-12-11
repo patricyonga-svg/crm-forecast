@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { canChangeStage, CLOSE_DATE_REQUIRED_STAGES, type Contact, isLockedStageChange, LOCKED_STAGE_MESSAGE, contactName, formatDate, formatDateTime, formatMoney, isCardsStatus, isSaleChannel, isStage, QUOTE_REQUIRED_STAGES, SALE_CHANNELS, STAGE_LABEL, dealTitle, type Stage } from "@/lib/domain";
+import { canChangeStage, isSdrRole, CLOSE_DATE_REQUIRED_STAGES, type Contact, isLockedStageChange, LOCKED_STAGE_MESSAGE, contactName, formatDate, formatDateTime, formatMoney, isCardsStatus, isSaleChannel, isStage, QUOTE_REQUIRED_STAGES, SALE_CHANNELS, STAGE_LABEL, dealTitle, type Stage } from "@/lib/domain";
 import { calendarInvite, emailConfigured, escapeHtml, googleCalendarLink, sendMail } from "@/lib/email";
 import { directMessages, meetingMessage, postSlack, slackConfigured, slackUserId, winMessage, winsChannels } from "@/lib/slack";
 
@@ -558,7 +558,7 @@ export async function bookAppointment(dealId: string, _prev: FormState, form: Fo
 
     // Rendez-vous pris par un SDR sur une affaire sans SDR : il en devient le SDR.
     const { data: booker } = await supabase.from("profiles").select("role").eq("id", user.id).single<{ role: string }>();
-    if (booker?.role === "sdr") {
+    if (isSdrRole(booker?.role)) {
       const { data: mine } = await supabase.from("sales_reps").select("id").eq("profile_id", user.id).limit(1);
       if (mine?.[0]) await supabase.from("deals").update({ sdr_id: mine[0].id }).eq("id", dealId).is("sdr_id", null);
     }
