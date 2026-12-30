@@ -16,6 +16,7 @@ export function MainNav({ settings, overdue }: { settings: { href: string; label
     { href: "/premium", label: "★ Premium" },
     { href: "/affaires?vue=relances", label: "Actions à faire", badge: overdue },
     { href: "/agenda", label: "Agenda" },
+    { href: "/reseau", label: "Réseau médical" },
   ];
   const isActive = (href: string) => {
     if (href === "/affaires?vue=relances") return pathname === "/affaires" && vue === "relances";

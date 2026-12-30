@@ -57,3 +57,12 @@ body {
 .eyebrow {
   @apply text-xs font-bold uppercase tracking-[0.12em] text-brand-blue;
 }
+
+/* Boutons du réseau médical : signaler (orange) et résoudre (vert). */
+.btn-orange {
+  @apply inline-flex items-center justify-center rounded-md bg-brand-orange px-4 py-2 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50;
+}
+
+.btn-green {
+  @apply inline-flex items-center justify-center rounded-md bg-brand-green px-4 py-2 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50;
+}

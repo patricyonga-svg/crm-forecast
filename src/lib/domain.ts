@@ -213,6 +213,7 @@ export const ROLES = [
   { value: "sdr", label: "Commercial - SDR", help: "mêmes droits qu'un commercial AE, avec en plus des objectifs de prospection (nouveaux leads, leads qualifiés)" },
   { value: "manager", label: "Manager", help: "modifie toutes les affaires de son pays et ses objectifs" },
   { value: "sdr_manager", label: "Manager SDR", help: "droits d'un manager (affectation des leads, objectifs, toutes les affaires du pays) tout en restant SDR (objectifs et réalisations de prospection)" },
+  { value: "network_admin", label: "Admin Réseau", help: "gère le réseau médical : ajoute, modifie ou retire les établissements et résout les alertes (voit les affaires de son pays sans les modifier)" },
   { value: "direction", label: "Direction", help: "voit tous les pays, sans modifier" },
   { value: "admin", label: "Administrateur", help: "peut tout faire, y compris gérer les utilisateurs" },
 ] as const;

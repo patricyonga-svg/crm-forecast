@@ -62,7 +62,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </div>
       </header>
-      {!profile?.country_code && profile?.role !== "admin" && profile?.role !== "direction" && (
+      {!profile?.country_code && profile?.role !== "admin" && profile?.role !== "direction" && profile?.role !== "network_admin" && (
         <div className="bg-amber-50 px-4 py-2 text-center text-sm text-amber-900">
           Votre compte n&apos;est pas encore rattaché à un pays. Un administrateur doit le compléter pour que vous voyiez vos affaires.
         </div>
