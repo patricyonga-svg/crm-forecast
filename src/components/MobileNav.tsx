@@ -31,6 +31,12 @@ const ICONS = {
       <path d="M3.5 10h17M8 3v4M16 3v4" />
     </svg>
   ),
+  network: (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden {...stroke}>
+      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" />
+      <path d="M12 7.5v5M9.5 10h5" />
+    </svg>
+  ),
   reports: (
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden {...stroke}>
       <path d="M4 20h16M7 16v-4M12 16V7M17 16v-6" />
@@ -47,6 +53,7 @@ export function MobileNav({ overdue }: { overdue: number }) {
     { href: "/affaires?vue=relances", label: "À faire", icon: ICONS.actions, active: pathname === "/affaires" && vue === "relances", badge: overdue },
     { href: "/ajouter", label: "Ajouter", icon: ICONS.add, active: pathname.startsWith("/ajouter"), primary: true },
     { href: "/agenda", label: "Agenda", icon: ICONS.agenda, active: pathname.startsWith("/agenda") },
+    { href: "/reseau", label: "Réseau", icon: ICONS.network, active: pathname.startsWith("/reseau") },
     { href: "/rapports", label: "Synthèse", icon: ICONS.reports, active: pathname.startsWith("/rapports") || pathname.startsWith("/premium") },
   ];
   return (
@@ -54,7 +61,7 @@ export function MobileNav({ overdue }: { overdue: number }) {
       aria-label="Navigation principale"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
-      <ul className="grid grid-cols-5">
+      <ul className="grid grid-cols-6">
         {tabs.map((t) => (
           <li key={t.href}>
             <Link

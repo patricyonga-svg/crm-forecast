@@ -2,6 +2,7 @@
 // (Won Pending puis Won) annoncées dans un canal. Tout passe par une app Slack dont le jeton est dans Vercel :
 // - SLACK_BOT_TOKEN : jeton « xoxb-… » de l'app (droits chat:write, chat:write.public, users:read, users:read.email) ;
 // - SLACK_WINS_CHANNEL : canaux des affaires gagnées, séparés par des virgules (par défaut #performance-b2c-to-b2b et #sales).
+// - SLACK_NETWORK_CHANNEL : canal des alertes « grande » du réseau médical (sans réglage, aucun message).
 // Sans jeton, rien n'est envoyé et l'application fonctionne comme avant. Une erreur Slack ne bloque jamais l'action.
 
 export type SlackResult = { status: "envoye" | "non_configure" | "erreur"; detail?: string };
